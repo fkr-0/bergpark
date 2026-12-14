@@ -390,7 +390,7 @@ h1 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp
 .renderer-switch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--gold); }
 .renderer-switch::after { content: '⇄'; font-size: .75rem; line-height: 1; }
 .map-orientation, .map-mode-note { position: absolute; z-index: 651; top: 8.75rem; left: .75rem; max-width: 46%; }
-.map-orientation { display: grid; gap: .3rem; }
+.map-orientation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; }
 .map-orientation[hidden], .map-mode-note[hidden] { display: none; }
 .map-orientation button { min-height: 44px; padding: .35rem .5rem; border: 1px solid #87978b; border-radius: .6rem; background: #fffdf7; color: var(--forest); font-size: .78rem; font-weight: 750; cursor: pointer; }
 .map-orientation button:focus-visible { outline: 3px solid #17352c; outline-offset: 2px; }
@@ -507,6 +507,9 @@ h1 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp
 .detail-sheet__header { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; padding-bottom: .75rem; }
 .detail-sheet .icon-button { flex: 0 0 auto; background: var(--forest); color: white; font-size: 1.35rem; }
 .detail-sheet__scroll { max-height: calc(min(68dvh, 720px) - 94px); padding: 0 .1rem 1.2rem; overflow-y: auto; overscroll-behavior: contain; }
+/* Leave room for the terrain orientation row above the open detail sheet. */
+.app-shell:has(.map-orientation:not([hidden])) .detail-sheet:not([hidden]) { display: flex; flex-direction: column; max-height: min(55dvh, 720px); }
+.app-shell:has(.map-orientation:not([hidden])) .detail-sheet__scroll { min-height: 0; flex: 1 1 auto; max-height: none; }
 .route-progress-cue { margin: .25rem 0 0; color: #355747; font-size: .8rem; line-height: 1.35; font-weight: 750; }
 .detail-kicker { margin: 0 0 .25rem; color: var(--moss); font-size: .7rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
 .detail-lead { margin: .3rem 0 1rem; color: #33433c; font-size: 1.02rem; line-height: 1.62; }
