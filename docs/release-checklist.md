@@ -65,6 +65,8 @@ may deliberately leave later gates open, but the release notes must say so.
 
 ## Accessibility/browser QA
 
+Use the [production and physical-device qualification protocol](evidence/production-qualification.md). Record the deployed manifest revision and evidence for each target; emulated viewport and Linux WebKit results do not satisfy physical-device or screen-reader gates.
+
 - [ ] Keyboard navigation covers primary map-independent flows.
 - [ ] Focus order and visible focus are usable.
 - [ ] Screen-reader labels for navigation and controls are meaningful.
@@ -72,7 +74,10 @@ may deliberately leave later gates open, but the release notes must say so.
 - [ ] Automated accessibility checks have no unreviewed serious findings.
 - [ ] Current Chromium qualification passes.
 - [ ] Firefox qualification passes for beta/stable.
-- [ ] iOS Safari/WebKit qualification passes for beta/stable.
+- [ ] iOS Safari on physical hardware passes for beta/stable.
+- [ ] Representative Android physical browser passes install, offline, terrain/fallback and denied/coarse/stale GPS.
+- [ ] Actual VoiceOver/TalkBack or desktop screen-reader primary flows reviewed.
+- [ ] Deployed-origin semantic visual matrix passes at the intended manifest revision.
 
 ## Performance
 
@@ -80,6 +85,7 @@ may deliberately leave later gates open, but the release notes must say so.
 - [ ] Map startup and first interaction are acceptable on representative mobile hardware.
 - [ ] Large tree/bench layers use clustering/LOD or another bounded rendering strategy.
 - [ ] Repeated route/layer changes do not show unbounded memory growth in smoke testing.
+- [ ] Physical 10–15 minute navigation/terrain sessions have dated thermal, battery and memory evidence (unavailable metrics explicitly identified).
 
 ## Deployment
 
