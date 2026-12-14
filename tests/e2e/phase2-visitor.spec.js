@@ -178,9 +178,17 @@ for (const width of [320, 390, 430]) {
     await page.locator('#renderer-switch').click();
     await expect(page.locator('#map')).toHaveAttribute('data-spatial-renderer', 'terrain', { timeout: 20_000 });
     await expect(page.locator('[data-model-launch]')).toHaveCount(0);
-    expect(await hit(page.locator('#visitor-layer-control summary'))).toBe(true);
-    expect(await hit(page.locator('[data-map-orientation="north"]'))).toBe(true);
-    expect(await hit(page.locator('[data-map-orientation="tilt"]'))).toBe(true);
+    // Renderer activation precedes the final chrome update; require real hit targets
+    // once the orientation controls have mounted, not a transient layout frame.
+    await expect(page.locator('[data-map-orientation="north"]')).toBeVisible();
+    for (const control of [
+      page.locator('#visitor-layer-control summary'),
+      page.locator('[data-map-orientation="north"]'),
+      page.locator('[data-map-orientation="tilt"]'),
+    ]) {
+      await control.click({ trial: true });
+      expect(await hit(control)).toBe(true);
+    }
     expect(await hit(detail.locator('[data-action="close-route"]'))).toBe(true);
     await expect(detail.locator('[data-route-profile]')).toBeVisible();
     await page.locator('#renderer-switch').click();
