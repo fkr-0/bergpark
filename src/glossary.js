@@ -53,8 +53,8 @@ export function renderGlossary(container, {
     });
     return walkAlmanac;
   };
-  container.innerHTML = `
-    <section class="panel-view" aria-labelledby="glossary-title">
+  const markup = `
+    <section class="panel-view" aria-labelledby="glossary-title" data-almanac-language="${language}">
       <header class="panel-view__header">
         <div><p class="detail-kicker">${i18n.t('destinationFinder')}</p><h2 id="glossary-title">${i18n.t('almanac')}</h2></div>
       </header>
@@ -104,8 +104,25 @@ export function renderGlossary(container, {
       ` : `<p class="network-loading" role="status">${escapeHtml(i18n.t('pathNetworkLoading'))}</p>`}
     </section>
   `;
+  // Late supplemental/network data must not replace the live search controls:
+  // doing so can drop keyboard focus or an in-flight browser input event.
+  const previousPanel = container.querySelector(':scope > [data-almanac-language]');
+  const liveControls = previousPanel?.querySelector(':scope > .almanac-controls');
+  if (liveControls && previousPanel.dataset.almanacLanguage === language) {
+    const template = document.createElement('template');
+    template.innerHTML = markup;
+    const nextChildren = [...template.content.querySelector('section').children];
+    const controlsIndex = nextChildren.findIndex((child) => child.classList.contains('almanac-controls'));
+    for (const child of [...previousPanel.children]) {
+      if (child !== liveControls) child.remove();
+    }
+    liveControls.before(...nextChildren.slice(0, controlsIndex));
+    liveControls.after(...nextChildren.slice(controlsIndex + 1));
+  } else {
+    container.innerHTML = markup;
+  }
   container.querySelector('[data-return-current-route]')?.addEventListener('click', () => onReturnToRoute?.());
-  const input = container.querySelector('input');
+  const input = container.querySelector('[data-destination-search]');
   const filter = container.querySelector('[data-destination-filter]');
   const summary = container.querySelector('.destination-search-summary');
   const list = container.querySelector('.index-list');
@@ -147,8 +164,8 @@ export function renderGlossary(container, {
       });
     }
   }
-  input.addEventListener('input', update);
-  filter?.addEventListener('change', update);
+  input.oninput = update;
+  if (filter) filter.onchange = update;
   update();
 
   const nearbyDetails = container.querySelector('[data-nearby-discovery]');

@@ -116,3 +116,34 @@ test('almanac exposes the deferred walking network as a bounded canonical discov
   await expect(page.locator('#map-status')).toContainText(canonicalId);
   expect(errors).toEqual([]);
 });
+
+// An explicit hydration gate makes the formerly intermittent focus loss reproducible.
+test('first-use search retains its live input through supplemental hydration', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 768, height: 1024 } });
+  try {
+    const page = await context.newPage();
+    await stubThirdPartyMapTiles(page);
+    let releaseHydration;
+    const hydrationGate = new Promise((resolve) => { releaseHydration = resolve; });
+    await page.route('**/data/trees.json', async (route) => {
+      await hydrationGate;
+      await route.continue();
+    });
+    await page.goto('/');
+    await expect(page.locator('#map')).toHaveClass(/leaflet-container/);
+    await page.getByRole('button', { name: 'Index' }).click();
+    const search = page.getByRole('searchbox', { name: 'Ziele durchsuchen' });
+    await search.fill('architect');
+    await search.focus();
+    const original = await search.elementHandle();
+    releaseHydration();
+    await expect(page.locator('#map')).toHaveAttribute('data-supplemental-data', 'ready');
+    await expect(search).toHaveValue('architect');
+    await expect(search).toBeFocused();
+    expect(await original.evaluate((element) => element.isConnected && element === document.activeElement)).toBe(true);
+    await expect(page.locator('[data-node-id]').first()).toContainText('Person');
+    await expect(page.locator('[data-node-id]').first()).toContainText('Architekt');
+  } finally {
+    await context.close();
+  }
+});
