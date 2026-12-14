@@ -139,3 +139,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep the terrain orientation and visitor-layer controls in separate rows on phones. */
+@media (max-width: 430px) {
+  .map-stage:has(.map-orientation:not([hidden])) .visitor-layer-control { top: 11rem; }
+}

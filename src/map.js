@@ -301,7 +301,10 @@ export function createLeafletSpatialAdapter(element, graph, world, { language = 
       return Object.freeze({ kind: name, renderer: 'leaflet', map });
     },
     destroy() {
+      modelOpenGeneration += 1;
+      selectedModelNode = null;
       activeModelViewer?.destroy();
+      modelLaunch.remove();
       map.remove();
     },
   };

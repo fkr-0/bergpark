@@ -177,9 +177,14 @@ for (const width of [320, 390, 430]) {
     expect(await detail.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.locator('#renderer-switch').click();
     await expect(page.locator('#map')).toHaveAttribute('data-spatial-renderer', 'terrain', { timeout: 20_000 });
+    await expect(page.locator('[data-model-launch]')).toHaveCount(0);
+    expect(await hit(page.locator('#visitor-layer-control summary'))).toBe(true);
     expect(await hit(page.locator('[data-map-orientation="north"]'))).toBe(true);
     expect(await hit(page.locator('[data-map-orientation="tilt"]'))).toBe(true);
     expect(await hit(detail.locator('[data-action="close-route"]'))).toBe(true);
     await expect(detail.locator('[data-route-profile]')).toBeVisible();
+    await page.locator('#renderer-switch').click();
+    await expect(page.locator('#map')).toHaveAttribute('data-spatial-renderer', 'leaflet');
+    await expect(page.locator('[data-model-launch]')).toHaveCount(1);
   });
 }
