@@ -215,7 +215,7 @@ export function renderRouteDetail(container, { edge, from, to, i18n, onSelectNod
   container.innerHTML = `
     <div class="detail-sheet__handle" aria-hidden="true"></div>
     <div class="detail-sheet__header">
-      <div><p class="detail-kicker">${language === 'de' ? 'Wegprofil' : 'Route profile'}</p><h2>${escapeHtml(fromName)} → ${escapeHtml(toName)}</h2></div>
+      <div><p class="detail-kicker">${language === 'de' ? 'Wegprofil' : 'Route profile'}</p><h2>${escapeHtml(fromName)} → ${escapeHtml(toName)}</h2><p class="route-progress-cue" data-route-progress></p></div>
       <button class="icon-button" data-action="close-route" type="button" aria-label="${escapeHtml(i18n.t('close'))}">×</button>
     </div>
     <div class="detail-sheet__scroll route-detail">

@@ -77,19 +77,17 @@ export function renderWalkingRouteDetail(container, { route, from, to, i18n, onS
   container.innerHTML = `
     <div class="detail-sheet__handle" aria-hidden="true"></div>
     <div class="detail-sheet__header">
-      <div><p class="detail-kicker">${language === 'de' ? 'Wegenetz-Route' : 'Walking-network route'}</p><h2>${escapeHtml(fromName)} → ${escapeHtml(toName)}</h2></div>
+      <div><p class="detail-kicker">${language === 'de' ? 'Wegenetz-Route' : 'Walking-network route'}</p><h2>${escapeHtml(fromName)} → ${escapeHtml(toName)}</h2><p class="route-progress-cue" data-route-progress></p></div>
       <button class="icon-button" data-action="close-walking-route" type="button" aria-label="${escapeHtml(i18n.t('close'))}">×</button>
     </div>
     <div class="detail-sheet__scroll route-detail walking-route-detail" data-walking-route-result="${escapeHtml(route.id)}">
       <dl class="route-metrics">
         <div><dt>${language === 'de' ? 'Kartierte Distanz' : 'Mapped distance'}</dt><dd>${Math.round(route.distanceM)} m</dd></div>
-        <div><dt>${language === 'de' ? 'Segmente' : 'Segments'}</dt><dd>${route.segments.length}</dd></div>
+        <div><dt>${language === 'de' ? 'Gehzeit' : 'Walking time'}</dt><dd>${Number.isFinite(route.walkingMin) ? `${Math.round(route.walkingMin)} min` : (language === 'de' ? 'Unbekannt' : 'Unknown')}</dd></div>
+        <div><dt>${language === 'de' ? 'Anstieg / Abstieg' : 'Ascent / descent'}</dt><dd>${language === 'de' ? 'Unbekannt' : 'Unknown'}</dd></div>
         <div><dt>${language === 'de' ? 'Profil' : 'Profile'}</dt><dd>${route.profileId === 'avoid-mapped-steps' ? (language === 'de' ? 'Kartierte Stufen meiden' : 'Avoid mapped steps') : (language === 'de' ? 'Kürzeste Distanz' : 'Shortest distance')}</dd></div>
       </dl>
-      <section class="route-evidence">
-        <h3>${language === 'de' ? 'Profilpolitik' : 'Profile policy'}</h3>
-        <p data-walking-route-policy>${escapeHtml(profileText(route, language))}</p>
-      </section>
+      <p class="uncertainty-note" data-walking-route-access>${language === 'de' ? 'Zugänglichkeit nicht vor Ort bestätigt. Kartierte Stufen meiden bedeutet nicht stufenfrei.' : 'Accessibility not confirmed on site. Avoid mapped steps does not mean step-free.'}</p>
       <section class="route-evidence">
         <h3>${language === 'de' ? 'Oberfläche, Stufen & Barrieren' : 'Surface, steps & barriers'}</h3>
         <p>${escapeHtml(surfaceText(route, language))}</p>
@@ -99,6 +97,7 @@ export function renderWalkingRouteDetail(container, { route, from, to, i18n, onS
       </section>
       <section class="route-evidence walking-route-coverage">
         <h3>${language === 'de' ? 'Quellabdeckung' : 'Source coverage'}</h3>
+        <details><summary>${language === 'de' ? 'Berechnungsprofil' : 'Routing profile'}</summary><p data-walking-route-policy>${escapeHtml(profileText(route, language))}</p><p>${route.segments.length} ${language === 'de' ? 'Segmente' : 'segments'}</p></details>
         <p data-walking-route-coverage>${escapeHtml(coverageText(language))}</p>
         ${coverage.intended_source_scope ? `<details><summary>${language === 'de' ? 'Erhaltener Quellumfang' : 'Preserved source scope'}</summary><p>${escapeHtml(coverage.intended_source_scope)}</p>${coverage.boundary_source_note ? `<p class="uncertainty-note">${escapeHtml(coverage.boundary_source_note)}</p>` : ''}</details>` : ''}
       </section>

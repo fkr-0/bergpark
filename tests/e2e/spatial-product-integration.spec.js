@@ -10,6 +10,7 @@ async function openGuide(page, fragment = '') {
   await page.goto(`/${fragment}`);
   await expect(page.locator('#map')).toHaveAttribute('data-spatial-renderer', 'leaflet');
   await expect(page.locator('#renderer-switch')).toHaveAttribute('data-renderer', 'leaflet');
+  await expect(page.locator('#renderer-switch')).toHaveText('2D');
 }
 
 test('same-session renderer switching preserves landmark selection and DGM1 route evidence', async ({ page }) => {
@@ -24,6 +25,14 @@ test('same-session renderer switching preserves landmark selection and DGM1 rout
   await expect(map).toHaveAttribute('data-spatial-renderer', 'terrain', { timeout: 15_000 });
   await expect(map.locator('.maplibregl-canvas')).toHaveCount(1);
   await expect(switchButton).toHaveAttribute('data-renderer', 'terrain');
+  await expect(switchButton).toHaveText('3D');
+  await expect(page.locator('#detail-sheet h2')).toContainText(/Herkules|Hercules/);
+  await expect(page).toHaveURL(/\?renderer=terrain#place=herkules$/);
+  await page.locator('[data-map-orientation="north"]').click();
+  await expect(map).toHaveAttribute('data-spatial-camera-pitch', '0');
+  await expect(map).toHaveAttribute('data-spatial-camera-bearing', '0');
+  await page.locator('[data-map-orientation="tilt"]').click();
+  await expect(map).toHaveAttribute('data-spatial-camera-pitch', '45');
   await expect(page.locator('#detail-sheet h2')).toContainText(/Herkules|Hercules/);
   await expect(page).toHaveURL(/\?renderer=terrain#place=herkules$/);
 

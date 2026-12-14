@@ -18,6 +18,7 @@ import { deepLinkHash, parseDeepLink, routeDeepLinkHash } from './deep-link.js';
 import { createBrowserSpatialController, LEAFLET_OVERLAY_COMPATIBILITY } from './spatial-controller.js';
 import { createSpatialWorld, createWalkingNetworkDescriptor } from './spatial-world.js';
 import { planWalkingRoute } from './walking-router.js';
+import { evaluateRouteProgress, routeProgressLabel } from './navigation/route-progress.js';
 
 const app = document.querySelector('#app');
 const i18n = createI18n();
@@ -32,7 +33,7 @@ app.innerHTML = `
         <h1 data-i18n="appTitle"></h1>
       </div>
       <div class="topbar-actions">
-        <button id="renderer-switch" class="renderer-switch" type="button" aria-label="Geländemodus wechseln" aria-pressed="false">3D</button>
+        <button id="renderer-switch" class="renderer-switch" type="button" aria-label="Geländemodus wechseln" aria-pressed="false">2D</button>
         <button id="language" class="language-button" type="button" aria-label="Sprache wechseln">EN</button>
         <button id="locate" class="locate-button" type="button">
           <span aria-hidden="true">◎</span><span data-i18n="locate"></span>
@@ -42,6 +43,11 @@ app.innerHTML = `
     <section class="map-stage" aria-label="Interaktive Karte des Bergparks">
       <div id="map" tabindex="0"></div>
       <div id="map-status" class="map-hint" aria-live="polite"></div>
+      <div id="map-orientation" class="map-orientation" hidden>
+        <button type="button" data-map-orientation="north" data-i18n="northView"></button>
+        <button type="button" data-map-orientation="tilt" data-i18n="tiltedView"></button>
+      </div>
+      <p id="map-mode-note" class="map-mode-note" role="status" hidden></p>
       <details id="visitor-layer-control" class="visitor-layer-control"></details>
     </section>
     <aside id="panel-view" class="panel-overlay" hidden></aside>
@@ -59,6 +65,8 @@ const elements = {
   language: document.querySelector('#language'),
   locate: document.querySelector('#locate'),
   status: document.querySelector('#map-status'),
+  orientation: document.querySelector('#map-orientation'),
+  modeNote: document.querySelector('#map-mode-note'),
   panel: document.querySelector('#panel-view'),
   detail: document.querySelector('#detail-sheet'),
   nav: [...document.querySelectorAll('[data-view]')],
@@ -169,6 +177,8 @@ function renderIndexView() {
     trees: graph.trees,
     visitorFeatures: graph.visitorLayers?.features ?? [],
     walkingNetwork: walkingNetworkDescriptor,
+    nearbyPlaceId: currentNodeId,
+    nearbyPosition: gps?.active ? latestUserPosition : null,
     i18n,
     onSelectNode: selectEntity,
     onSelectTree: selectTree,
@@ -263,7 +273,11 @@ function applySupplementalGraph(hydratedGraph) {
   // the visitor has deliberately moved into Index/Trees or opened transient
   // route detail. A route is intentionally not encoded into location.hash, so
   // replaying the source-place fragment here would silently replace that route.
-  if (currentView === 'map' && !currentRoute) restoreDeepLink({ force: true });
+  const link = parseDeepLink(location.hash);
+  const selected = (link?.kind === 'place' && link.id === currentNodeId)
+    || (link?.kind === 'tree' && link.id === currentTreeId)
+    || (link?.kind === 'feature' && link.id === currentVisitorFeatureId);
+  if (currentView === 'map' && !currentRoute && !selected) restoreDeepLink({ force: true });
 }
 
 function ensureSupplementalData() {
@@ -336,16 +350,21 @@ function syncSpatialPreference(preference) {
 
 function renderRendererSwitch() {
   const terrain = mapController?.renderer === 'terrain';
+  const flatFallback = terrain && document.querySelector('#map').dataset.spatialTerrainState === 'flat-fallback';
+  elements.orientation.hidden = !terrain || flatFallback;
+  elements.modeNote.hidden = !flatFallback;
+  elements.modeNote.textContent = flatFallback ? i18n.t('terrainFlatFallback') : '';
   elements.rendererSwitch.disabled = Boolean(spatialSwitchPromise);
-  elements.rendererSwitch.setAttribute('aria-pressed', String(terrain));
-  elements.rendererSwitch.setAttribute('aria-label', terrain
-    ? (i18n.language === 'de' ? 'Zur 2D-Ansicht wechseln' : 'Switch to the 2D view')
-    : (i18n.language === 'de' ? '3D-Geländemodus öffnen' : 'Open 3D terrain mode'));
+  elements.rendererSwitch.setAttribute('aria-pressed', String(terrain && !flatFallback));
+  elements.rendererSwitch.setAttribute('aria-label', flatFallback ? i18n.t('terrainFlatFallback') : terrain
+    ? (i18n.language === 'de' ? '3D-Gelände aktiv; zur 2D-Ansicht wechseln' : '3D terrain active; switch to the 2D view')
+    : (i18n.language === 'de' ? '2D-Ansicht aktiv; 3D-Gelände öffnen' : '2D view active; open 3D terrain'));
   elements.rendererSwitch.dataset.renderer = terrain ? 'terrain' : 'leaflet';
   const fallbackReason = terrain ? null : mapController?.fallbackReason;
   if (fallbackReason) elements.rendererSwitch.dataset.fallbackReason = fallbackReason;
   else delete elements.rendererSwitch.dataset.fallbackReason;
-  elements.rendererSwitch.textContent = terrain ? '2D' : '3D';
+  // Display the current mode, not the destination of the toggle.
+  elements.rendererSwitch.textContent = terrain && !flatFallback ? '3D' : '2D';
   elements.rendererSwitch.title = terrain
     ? (i18n.language === 'de' ? 'Zur normalen Karte wechseln' : 'Switch to the standard map')
     : fallbackReason
@@ -386,6 +405,7 @@ function restoreSpatialPresentation() {
         onSelectNode: selectEntity,
         onClose: closeRouteDetail,
       });
+      refreshRouteProgress();
     } else {
       currentRoute = null;
     }
@@ -556,6 +576,7 @@ function setView(view, { reusePanel = false } = {}) {
 }
 
 function showDetail(node, { focusClose = false } = {}) {
+  const retainCloseFocus = document.activeElement === elements.detail.querySelector('[data-action="close-detail"]');
   stopNarration();
   currentRoute = null;
   currentTreeId = null;
@@ -571,7 +592,7 @@ function showDetail(node, { focusClose = false } = {}) {
   });
   const close = elements.detail.querySelector('[data-action="close-detail"]');
   close?.addEventListener('click', closeNodeDetail);
-  if (focusClose) close?.focus();
+  if (focusClose || retainCloseFocus) close?.focus();
 }
 
 function closeNodeDetail() {
@@ -658,6 +679,27 @@ function closeVisitorFeature() {
   restoreSelectionFocus(context);
 }
 
+function refreshRouteProgress(position = latestUserPosition) {
+  if (!currentRoute) return;
+  const cue = elements.detail.querySelector('[data-route-progress]');
+  if (!cue) return;
+  if (gps?.active && position && Number.isFinite(position.accuracy)) {
+    const coordinates = currentRoute.kind === 'network'
+      ? currentRoute.route.coordinates
+      : spatialWorld?.routesById.get(currentRoute.edge.id)?.coordinates;
+    if (coordinates?.length > 1) {
+      currentRoute.progress = evaluateRouteProgress(position, coordinates.map(({ lat, lng }) => [lat, lng]), {
+        active: currentRoute.progress?.active ?? false,
+        previousProgressM: currentRoute.progress?.progressM ?? null,
+      });
+    }
+  } else {
+    currentRoute.progress = null;
+  }
+  const label = routeProgressLabel(currentRoute.progress, i18n.language, Boolean(gps?.active));
+  if (cue.textContent !== label) cue.textContent = label;
+}
+
 function showRoute(fromId, toId) {
   const edge = edgeBetween(graph, fromId, toId);
   const routeDescriptor = edge?.id ? spatialWorld?.routesById.get(edge.id) : null;
@@ -680,6 +722,7 @@ function showRoute(fromId, toId) {
     onSelectNode: selectEntity,
     onClose: closeRouteDetail,
   });
+  refreshRouteProgress();
 }
 
 function renderCurrentWalkingRoute() {
@@ -693,6 +736,7 @@ function renderCurrentWalkingRoute() {
     onSelectNode: selectEntity,
     onClose: closeRouteDetail,
   });
+  refreshRouteProgress();
 }
 
 function showWalkingRoute(fromId, toId, profileId = 'shortest', { historyMode = 'push' } = {}) {
@@ -753,22 +797,32 @@ function setupGps() {
     radiusM: 30,
     onPosition(position) {
       latestUserPosition = position;
-      mapController.setUserPosition(position);
+      mapController?.setUserPosition(position);
+      refreshRouteProgress(position);
     },
     onEnter(node) {
+      // A proximity event must not replace a route or interrupt browsing.
+      if (currentRoute || currentView !== 'map') return;
       selectNode(node.id, { source: 'gps' });
     },
     onError() {
-      setStatus(i18n.t('gpsUnavailable'), true);
+      gps?.stop();
+      latestUserPosition = null;
+      if (!currentRoute) setStatus(i18n.t('gpsUnavailable'), true);
       elements.locate.classList.remove('is-active');
+      if (currentView === 'index') renderIndexView();
+      refreshRouteProgress(null);
     },
   });
 
   elements.locate.addEventListener('click', () => {
     if (gps.active) {
       gps.stop();
+      latestUserPosition = null;
       elements.locate.classList.remove('is-active');
-      setStatus(i18n.t('mapHint'));
+      if (!currentRoute) setStatus(i18n.t('mapHint'));
+      if (currentView === 'index') renderIndexView();
+      refreshRouteProgress(null);
       return;
     }
     if (!gps.start()) {
@@ -776,7 +830,8 @@ function setupGps() {
       return;
     }
     elements.locate.classList.add('is-active');
-    setStatus(i18n.t('gpsWatching'), true);
+    if (!currentRoute) setStatus(i18n.t('gpsWatching'), true);
+    refreshRouteProgress(null);
   });
 }
 
@@ -861,6 +916,14 @@ for (const button of elements.nav) {
   });
 }
 
+new MutationObserver(renderRendererSwitch).observe(document.querySelector('#map'), {
+  attributes: true,
+  attributeFilter: ['data-spatial-terrain-state'],
+});
+for (const button of elements.orientation.querySelectorAll('button')) {
+  button.addEventListener('click', () => mapController?.setOrientation(button.dataset.mapOrientation));
+}
+
 elements.rendererSwitch.addEventListener('click', () => {
   void switchSpatialRenderer(mapController?.renderer === 'terrain' ? 'auto' : 'terrain');
 });
@@ -883,6 +946,7 @@ i18n.subscribe(() => {
       onSelectNode: selectEntity,
       onClose: closeRouteDetail,
     });
+    refreshRouteProgress();
   } else if (currentTreeId && !elements.detail.hidden) {
     renderTreeDetail(elements.detail, { tree: graph.trees.find(({ id }) => id === currentTreeId), i18n, onClose: closeTreeDetail });
   } else if (currentVisitorFeatureId && !elements.detail.hidden) {

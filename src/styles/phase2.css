@@ -116,6 +116,14 @@
 }
 .semantic-link small { color: #607067; }
 
+.nearby-discovery label { display: grid; gap: .3rem; font-weight: 750; }
+.nearby-discovery select { min-height: 44px; max-width: 100%; padding: .5rem; border: 1px solid #8a9b91; border-radius: .6rem; background: #fffdf7; color: #17352c; }
+.nearby-discovery__results { display: grid; gap: .4rem; }
+.nearby-discovery__results button { min-height: 44px; padding: .5rem; border: 1px solid #8a9b91; border-radius: .6rem; background: #fffdf7; color: #17352c; text-align: left; cursor: pointer; }
+.nearby-discovery__results button:focus-visible, .nearby-discovery select:focus-visible { outline: 3px solid #315e46; outline-offset: 2px; }
+
 @media (max-width: 420px) {
-  .route-metrics { grid-template-columns: 1fr; }
+  .route-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .route-metrics > div { min-width: 0; padding: .45rem; overflow-wrap: anywhere; }
+  .route-metrics dd { font-size: .9rem; }
 }

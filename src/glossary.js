@@ -1,6 +1,6 @@
 import { createDestinationIndex, searchDestinationIndex } from './destination-search.js';
 import { createNetworkDiscoveryIndex, searchNetworkDiscovery } from './discovery.js';
-import { createCompanionAlmanac, searchCompanionAlmanac } from './companion-almanac.js';
+import { createCompanionAlmanac, nearbyCompanionEntries, searchCompanionAlmanac } from './companion-almanac.js';
 
 function escapeHtml(value = '') {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
@@ -17,6 +17,8 @@ export function renderGlossary(container, {
   trees = [],
   visitorFeatures = [],
   walkingNetwork = null,
+  nearbyPlaceId = null,
+  nearbyPosition = null,
   i18n,
   onSelectNode,
   onSelectTree,
@@ -30,6 +32,12 @@ export function renderGlossary(container, {
   const previousNetworkKind = container.querySelector('[data-network-filter]')?.value ?? 'all';
   const networkWasOpen = container.querySelector('[data-network-discovery]')?.open ?? false;
   const almanac = createCompanionAlmanac({ entities: nodes, nodeIds, trees, visitorFeatures, language });
+  const nearbyWasOpen = container.querySelector('[data-nearby-discovery]')?.open ?? false;
+  const previousOrigin = container.querySelector('[data-nearby-origin]')?.value ?? nearbyPlaceId ?? '';
+  const origins = almanac.entries.filter((entry) => entry.category === 'place' && entry.coordinate)
+    .sort((left, right) => left.title.localeCompare(right.title, language));
+  const gpsAvailable = Number.isFinite(nearbyPosition?.accuracy) && nearbyPosition.accuracy >= 0 && nearbyPosition.accuracy <= 50
+    && Number.isFinite(nearbyPosition.lat) && Number.isFinite(nearbyPosition.lng);
   let walkAlmanac = null;
   const ensureWalkAlmanac = () => {
     if (!walkingNetwork) return almanac;
@@ -48,6 +56,18 @@ export function renderGlossary(container, {
       <header class="panel-view__header">
         <div><p class="detail-kicker">${i18n.t('destinationFinder')}</p><h2 id="glossary-title">${i18n.t('almanac')}</h2></div>
       </header>
+      <details class="network-discovery nearby-discovery" data-nearby-discovery>
+        <summary>${language === 'de' ? 'Was ist in der Nähe?' : 'What is nearby?'}</summary>
+        <label>${language === 'de' ? 'Ausgangspunkt' : 'Starting point'}
+          <select data-nearby-origin>
+            <option value="">${language === 'de' ? 'Ort auswählen' : 'Choose a place'}</option>
+            ${gpsAvailable ? `<option value="gps">${language === 'de' ? 'Letzter Standort (GPS)' : 'Last location (GPS)'}</option>` : ''}
+            ${origins.map((entry) => `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.title)}</option>`).join('')}
+          </select>
+        </label>
+        <p>${language === 'de' ? 'Luftlinie zu kartierten Orten, Bäumen und Angeboten, kein Fußweg und keine Aussage zur Zugänglichkeit.' : 'Straight-line distance to mapped places, trees and amenities, not a walking route or an accessibility claim.'}</p>
+        <div class="nearby-discovery__results" data-nearby-results aria-live="polite"></div>
+      </details>
       <p class="almanac-intro">${escapeHtml(i18n.t('almanacIntro'))}</p>
       <div class="almanac-controls">
         <label class="search-field"><span class="sr-only">${i18n.t('search')}</span><input data-destination-search type="search" placeholder="${i18n.t('searchPlaceholder')}" autocomplete="off" value="${escapeHtml(previousQuery)}"></label>
@@ -126,6 +146,30 @@ export function renderGlossary(container, {
   input.addEventListener('input', update);
   filter?.addEventListener('change', update);
   update();
+
+  const nearbyDetails = container.querySelector('[data-nearby-discovery]');
+  const originSelect = nearbyDetails.querySelector('[data-nearby-origin]');
+  const nearbyResults = nearbyDetails.querySelector('[data-nearby-results]');
+  originSelect.value = previousOrigin || (gpsAvailable ? 'gps' : '');
+  nearbyDetails.open = nearbyWasOpen;
+  function updateNearby() {
+    const origin = origins.find(({ id }) => id === originSelect.value);
+    const position = originSelect.value === 'gps' && gpsAvailable ? nearbyPosition : origin?.coordinate;
+    const matches = nearbyCompanionEntries(almanac, position, { excludeId: origin?.id });
+    nearbyResults.innerHTML = matches.map((entry) => `<button type="button" data-nearby-id="${escapeHtml(entry.id)}" data-nearby-kind="${escapeHtml(entry.routeKind)}"><span class="destination-result__main"><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(entry.kindLabel)} · ≈ ${Math.round(entry.proximity.distanceM / 10) * 10} m ${language === 'de' ? 'Luftlinie' : 'straight line'}</small></span></button>`).join('') || `<p>${escapeHtml(i18n.t('noResults'))}</p>`;
+    for (const button of nearbyResults.querySelectorAll('[data-nearby-id]')) {
+      button.addEventListener('click', () => {
+        const entry = matches.find(({ id, routeKind }) => id === button.dataset.nearbyId && routeKind === button.dataset.nearbyKind);
+        if (!entry) return;
+        if (entry.routeKind === 'tree') onSelectTree?.(entry.id, { source: 'search' });
+        else if (entry.routeKind === 'feature') onSelectFeature?.(entry.item, { source: 'search' });
+        else onSelectNode?.(entry.id);
+      });
+    }
+  }
+  originSelect.addEventListener('change', updateNearby);
+  nearbyDetails.addEventListener('toggle', () => { if (nearbyDetails.open) updateNearby(); });
+  if (nearbyDetails.open) updateNearby();
 
   const networkDetails = container.querySelector('[data-network-discovery]');
   if (networkDetails) {

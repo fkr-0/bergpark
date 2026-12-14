@@ -67,6 +67,7 @@ export function createSpatialController(adapter, selection, capabilities = {}) {
     fallbackReason: selection.fallbackReason,
     capabilities: Object.freeze({ ...capabilities }),
     fitWorld: requireAdapterMethod(adapter, 'fitWorld'),
+    setOrientation(mode) { return adapter.setOrientation?.(mode) ?? false; },
     focusPlace: requireAdapterMethod(adapter, 'focusPlace'),
     focusPosition: requireAdapterMethod(adapter, 'focusPosition'),
     showRoute: requireAdapterMethod(adapter, 'showRoute'),

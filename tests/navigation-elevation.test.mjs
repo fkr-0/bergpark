@@ -9,7 +9,7 @@ import {
   terrainDirection,
 } from '../src/elevation/profile.js';
 import { discoverMountainRoutes, routeTerrainSummary } from '../src/discovery.js';
-import { evaluateRouteProgress, ROUTE_PROGRESS_DEFAULTS } from '../src/navigation/route-progress.js';
+import { evaluateRouteProgress, routeProgressLabel, ROUTE_PROGRESS_DEFAULTS } from '../src/navigation/route-progress.js';
 import { routeEvidence } from '../src/routes.js';
 
 test('DGM1 navigation derivative preserves qualified terrain provenance', () => {
@@ -161,6 +161,15 @@ test('terrain direction is conservative around a two metre deadband', () => {
   assert.equal(terrainDirection({ elevationDeltaM: -8 }), 'downhill');
   assert.equal(terrainDirection({ elevationDeltaM: 1.9 }), 'level');
   assert.equal(terrainDirection(null), 'unknown');
+});
+
+test('route progress cue only exposes rounded line distance for confirmed projections', () => {
+  assert.match(routeProgressLabel(null, 'de', false), /manuell/);
+  assert.match(routeProgressLabel({ state: 'on-route', remainingM: 83 }, 'en', true), /75 m along the mapped line/);
+  assert.match(routeProgressLabel({ state: 'on-route', remainingM: 0 }, 'en', true), /under 25 m/);
+  for (const state of ['retained', 'uncertain', 'unknown', 'outside']) {
+    assert.doesNotMatch(routeProgressLabel({ state, remainingM: 83 }, 'en', true), /\d+ m|arrived|turn/i);
+  }
 });
 
 test('route progress reuses GPS accuracy-circle entry and exit hysteresis', () => {

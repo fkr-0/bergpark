@@ -379,6 +379,12 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
     flushPendingRouteCamera();
   });
   map.addControl(new NavigationControl({ showCompass: true, showZoom: true, visualizePitch: true }), 'bottom-right');
+  function recordOrientation() {
+    element.dataset.spatialCameraPitch = String(map.getPitch());
+    element.dataset.spatialCameraBearing = String(map.getBearing());
+  }
+  map.on('moveend', recordOrientation);
+  recordOrientation();
 
   function clearTerrainVerifyTimer() {
     if (terrainVerifyTimer == null) return;
@@ -747,6 +753,12 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
   syncPlaceMarkers();
 
   return {
+    setOrientation(mode) {
+      if (!terrainEnabled || !['north', 'tilt'].includes(mode)) return false;
+      map.jumpTo({ bearing: mode === 'north' ? 0 : map.getBearing(), pitch: mode === 'north' ? 0 : camera.initial_pitch_deg });
+      recordOrientation();
+      return true;
+    },
     fitWorld() {
       pendingRouteCamera = null;
       map.fitBounds([[rendererBounds[0], rendererBounds[1]], [rendererBounds[2], rendererBounds[3]]], {

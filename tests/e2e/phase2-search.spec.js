@@ -72,6 +72,24 @@ test('semantic destination remains non-spatial, keyboard-operable and localizes 
   expect(errors).toEqual([]);
 });
 
+test('nearby discovery works without GPS and labels coordinate distance, at 320px', async ({ page }) => {
+  await openSearch(page, { width: 320, height: 720 });
+  const nearby = page.locator('[data-nearby-discovery]');
+  await nearby.locator('summary').click();
+  await expect(nearby.locator('[data-nearby-origin] option[value="gps"]')).toHaveCount(0);
+  await nearby.locator('[data-nearby-origin]').selectOption('herkules');
+  const results = nearby.locator('[data-nearby-id]');
+  await expect(results.first()).toBeVisible();
+  expect(await results.count()).toBeLessThanOrEqual(6);
+  await expect(results.first()).toContainText('Luftlinie');
+  await expect(nearby).toContainText('keine Aussage zur Zugänglichkeit');
+  await expect(nearby.locator('[data-nearby-id="herkules"]')).toHaveCount(0);
+  await results.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#detail-sheet')).toBeVisible();
+  await expect(page).toHaveURL(/#(?:place|tree|feature)=/);
+});
+
 test('destination list remains DOM-bounded before a query', async ({ page }) => {
   await openSearch(page);
   const rows = page.locator('[data-destination-id]');

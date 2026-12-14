@@ -6,6 +6,19 @@ export const ROUTE_PROGRESS_DEFAULTS = Object.freeze({
   maxAccuracyM: 50,
 });
 
+// Display only a confirmed projection. Retained/ambiguous fixes are not navigation instructions.
+export function routeProgressLabel(result, language = 'de', gpsActive = false) {
+  const de = language === 'de';
+  if (!gpsActive) return de ? 'GPS optional · Route manuell verfolgen' : 'GPS optional · follow the route manually';
+  if (result?.state === 'outside') return de ? 'Standort liegt abseits der kartierten Route' : 'Location is away from the mapped route';
+  if (result?.state !== 'on-route' || !Number.isFinite(result.remainingM)) {
+    return de ? 'Position auf der Route unsicher' : 'Position on the route uncertain';
+  }
+  const metres = Math.round(result.remainingM / 25) * 25;
+  const distance = metres < 25 ? (de ? 'unter 25 m' : 'under 25 m') : `≈ ${metres} m`;
+  return de ? `${distance} entlang der kartierten Linie bis zum Ziel` : `${distance} along the mapped line to the destination`;
+}
+
 function finitePosition(position) {
   const latitude = Number(position?.coords?.latitude ?? position?.lat);
   const longitude = Number(position?.coords?.longitude ?? position?.lng);
