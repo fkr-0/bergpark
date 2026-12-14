@@ -50,12 +50,12 @@ test('visitor can select and restore a multi-hop route without losing source cav
 test('GPS fixes never replace a selected walking route; uncertainty remains explicit', async ({ page }) => {
   await page.context().grantPermissions(['geolocation']);
   await page.context().setGeolocation({ latitude: 51.3161018, longitude: 9.3932069, accuracy: 5 });
-  await openGuide(page, '/#route=herkules&to=schloss&profile=avoid-mapped-steps');
+  await openGuide(page, '/#route=herkules&to=schloss&profile=shortest');
   const detail = page.locator('#detail-sheet');
   await expect(detail.locator('[data-walking-route-result]')).toBeVisible({ timeout: 10_000 });
   await page.locator('#locate').click();
   await expect(detail.locator('[data-route-progress]')).toContainText(/kartierten Linie|unsicher|abseits/);
-  await expect(page).toHaveURL(/#route=herkules&to=schloss&profile=avoid-mapped-steps$/);
+  await expect(page).toHaveURL(/#route=herkules&to=schloss&profile=shortest$/);
   await page.context().setGeolocation({ latitude: 51.3161018, longitude: 9.3932069, accuracy: 150 });
   await expect(detail.locator('[data-route-progress]')).toContainText('unsicher');
   await expect(detail.locator('[data-route-progress]')).not.toContainText('bis zum Ziel');
