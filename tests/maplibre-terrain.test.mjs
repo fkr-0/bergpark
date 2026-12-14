@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   buildTerrainStyle,
+  routeSideBearing,
   supplementalFeatureCollections,
   validateTerrainManifest,
 } from '../src/maplibre-map.js';
@@ -89,4 +90,16 @@ test('MapLibre adapter keeps Three lazy and does not mutate graph/knowledge modu
   assert.match(source, /import\('\.\/maplibre-heritage-layer\.js'\)/);
   assert.match(source, /marker\.remove\(\)/);
   assert.match(source, /map\.remove\(\)/);
+});
+
+test('side-on bearing keeps route direction across the screen without exaggerating relief', () => {
+  const west = { lat: 51.3, lng: 9.39 };
+  const east = { lat: 51.3, lng: 9.4 };
+  const north = { lat: 51.31, lng: 9.39 };
+  assert.equal(routeSideBearing([west, east]), 0);
+  assert.equal(routeSideBearing([east, west]), 0);
+  assert.equal(Math.abs(routeSideBearing([west, north])), 90);
+  assert.equal(routeSideBearing([west, west], 12), 12);
+  assert.equal(routeSideBearing([], 20), 20);
+  assert.equal(routeSideBearing([west, { lat: NaN, lng: 9.4 }], 7), 7);
 });

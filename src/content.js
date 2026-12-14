@@ -185,8 +185,8 @@ function renderRelatedJourney(node, graph, language) {
 
 function compactRouteMetrics(evidence, i18n) {
   const values = [];
-  if (evidence.walkingMin != null) values.push(`${evidence.walkingMin} ${i18n.t('minutes')}`);
   if (evidence.distanceM != null) values.push(`${Math.round(evidence.distanceM)} ${i18n.t('metres')}`);
+  if (evidence.walkingMin != null) values.push(`≈ ${evidence.walkingMin} ${i18n.t('minutes')}`);
   if (evidence.ascentM != null) values.push(`↑ ${Math.round(evidence.ascentM)} ${i18n.t('metres')}`);
   if (evidence.descentM != null) values.push(`↓ ${Math.round(evidence.descentM)} ${i18n.t('metres')}`);
   return values.join(' · ');
@@ -320,14 +320,6 @@ export function renderNodeDetail(container, { node, graph, i18n, onNavigate, onS
           open: previousOpenTranscriptLanguages.has(variant.language),
         })).join('')}
       </section>` : ''}
-      ${renderGallery(node, language)}
-      ${sections.map(({ heading, text }) => `<section class="detail-section"><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></section>`).join('')}
-      ${renderArtworks(node, language)}
-      ${renderArtworkContext(node, graph, language)}
-      ${renderSemanticFacts(node, graph, language)}
-      ${renderSemanticLinks(node, graph, language)}
-      ${renderRelatedJourney(node, graph, language)}
-      ${renderVisitInfo(node, language)}
       ${walkingRoutePlannerMarkup(routePlanner, language)}
       ${routeOptions.length ? `
         <section class="detail-section">
@@ -353,6 +345,14 @@ export function renderNodeDetail(container, { node, graph, i18n, onNavigate, onS
           <p class="route-comparison__empty" data-route-empty hidden>${language === 'de' ? 'Für diesen direkten Anschluss liegt kein Ziel mit dieser belegten Eigenschaft vor.' : 'No directly connected destination has this evidenced property.'}</p>
         </section>
       ` : ''}
+      ${renderRelatedJourney(node, graph, language)}
+      ${renderGallery(node, language)}
+      ${sections.map(({ heading, text }) => `<section class="detail-section"><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></section>`).join('')}
+      ${renderArtworks(node, language)}
+      ${renderArtworkContext(node, graph, language)}
+      ${renderSemanticFacts(node, graph, language)}
+      ${renderSemanticLinks(node, graph, language)}
+      ${renderVisitInfo(node, language)}
       ${renderSources(node, language, i18n.t.bind(i18n))}
     </div>
   `;

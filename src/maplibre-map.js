@@ -213,6 +213,19 @@ export function supplementalFeatureCollections(world, {
   };
 }
 
+// Face the route across the screen rather than looking along its long axis.
+// Fold the bearing towards north so reversing a route does not flip the map.
+export function routeSideBearing(coordinates, fallback = 0) {
+  const start = coordinates?.[0];
+  const end = coordinates?.at(-1);
+  if (!start || !end || ![start.lat, start.lng, end.lat, end.lng].every(Number.isFinite)) return fallback;
+  const dx = (end.lng - start.lng) * Math.cos((start.lat + end.lat) * Math.PI / 360);
+  const dy = end.lat - start.lat;
+  if (Math.hypot(dx, dy) < 0.00001) return fallback;
+  const heading = Math.atan2(dx, dy) * 180 / Math.PI;
+  return ((heading + 180) % 180 + 180) % 180 - 90;
+}
+
 function routeData(route) {
   const coordinates = route?.coordinates?.map(({ lng, lat }) => [lng, lat]).filter(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat)) ?? [];
   if (coordinates.length < 2) return emptyData();
@@ -373,6 +386,7 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
     element.dataset.spatialTerrainVerified = 'failed';
     element.dataset.spatialTerrainActive = 'false';
     delete element.dataset.spatialCascadesProjection;
+    delete element.dataset.spatialRouteProjection;
     element.dataset.spatialTerrainError = 'terrain-source-unavailable';
     heritageLayer?.setTerrainAvailable?.(false);
     disableHeritageLayer('terrain-unavailable', 'terrain-source-unavailable');
@@ -407,6 +421,7 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
     element.dataset.spatialTerrainVerified = 'failed';
     element.dataset.spatialTerrainActive = 'false';
     delete element.dataset.spatialCascadesProjection;
+    delete element.dataset.spatialRouteProjection;
     element.dataset.spatialTerrainError = reason;
     heritageLayer?.setTerrainAvailable?.(false);
     disableHeritageLayer('terrain-unavailable', reason);
@@ -427,6 +442,7 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
       terrainVerified = false;
       terrainVerifyAttempts = 0;
       delete element.dataset.spatialCascadesProjection;
+      delete element.dataset.spatialRouteProjection;
       element.dataset.spatialTerrainReady = 'pending';
       element.dataset.spatialTerrainVerified = 'pending';
       element.dataset.spatialTerrainActive = 'true';
@@ -505,6 +521,24 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
       || !terrainRiseSanity(lower.elevationM, upper.elevationM).ok) return;
     element.dataset.spatialCascadesProjection = JSON.stringify({
       bearing: map.getBearing(), pitch: map.getPitch(), zoom: map.getZoom(), lower, upper,
+    });
+  }
+
+  function publishRouteProjection() {
+    delete element.dataset.spatialRouteProjection;
+    if (destroyed || !activeRoute || !terrainVerified || !terrainEnabled || !terrainIsActive() || map.isMoving()) return;
+    const project = ({ lng, lat }) => {
+      const elevationM = map.queryTerrainElevation([lng, lat]);
+      const { x, y } = map.project([lng, lat]);
+      return { x, y, elevationM };
+    };
+    const start = project(activeRoute.coordinates[0]);
+    const end = project(activeRoute.coordinates.at(-1));
+    if (![start.x, start.y, start.elevationM, end.x, end.y, end.elevationM].every(Number.isFinite)
+      || Math.min(start.elevationM, end.elevationM) < TERRAIN_MIN_PLAUSIBLE_ELEVATION_M) return;
+    element.dataset.spatialRouteProjection = JSON.stringify({
+      id: activeRoute.id, pitch: map.getPitch(), bearing: map.getBearing(),
+      exaggeration: manifest.terrain_exaggeration, start, end,
     });
   }
 
@@ -718,6 +752,7 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
     element.dataset.spatialTerrainVerified = 'pending';
     element.dataset.spatialTerrainActive = 'false';
     delete element.dataset.spatialCascadesProjection;
+    delete element.dataset.spatialRouteProjection;
     element.dataset.spatialHeritageState = 'context-lost';
     element.dataset.spatialHeritageRendered = 'false';
   });
@@ -744,18 +779,25 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
     void ensureHeritageLayer();
     scheduleTerrainVerification({ immediate: true });
   });
-  map.on('movestart', () => { delete element.dataset.spatialCascadesProjection; });
-  map.on('moveend', publishCascadesProjection);
+  map.on('movestart', () => {
+    delete element.dataset.spatialCascadesProjection;
+    delete element.dataset.spatialRouteProjection;
+  });
+  map.on('moveend', () => { publishCascadesProjection(); publishRouteProjection(); });
   map.on('idle', () => {
     scheduleTerrainVerification({ immediate: true });
     publishCascadesProjection();
+    publishRouteProjection();
   });
   syncPlaceMarkers();
 
   return {
     setOrientation(mode) {
       if (!terrainEnabled || !['north', 'tilt'].includes(mode)) return false;
-      map.jumpTo({ bearing: mode === 'north' ? 0 : map.getBearing(), pitch: mode === 'north' ? 0 : camera.initial_pitch_deg });
+      map.jumpTo({
+        bearing: mode === 'north' ? 0 : routeSideBearing(activeRoute?.coordinates, map.getBearing()),
+        pitch: mode === 'north' ? 0 : (activeRoute ? Math.min(60, camera.max_pitch_deg) : camera.initial_pitch_deg),
+      });
       recordOrientation();
       return true;
     },
@@ -800,14 +842,15 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
       const coordinates = routeDescriptor?.coordinates?.map(({ lng, lat }) => [lng, lat]).filter(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat)) ?? [];
       if (coordinates.length < 2) return false;
       activeRoute = routeDescriptor;
+      delete element.dataset.spatialRouteProjection;
       sourceSetData(map, 'active-route', routeData(activeRoute));
       const routeBounds = boundsFromCoordinates(coordinates);
       if (routeBounds) {
         const fitRoute = () => map.fitBounds(routeBounds, {
           padding: { top: 130, right: 24, bottom: 110, left: 24 },
           maxZoom: 17,
-          pitch: camera.initial_pitch_deg,
-          bearing: camera.initial_bearing_deg,
+          pitch: Math.min(60, camera.max_pitch_deg),
+          bearing: routeSideBearing(routeDescriptor.coordinates, camera.initial_bearing_deg),
           duration: reducedMotion ? 0 : 350,
         });
         if (terrainEnabled && !terrainVerified) {
@@ -823,6 +866,7 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
     clearRoute() {
       pendingRouteCamera = null;
       activeRoute = null;
+      delete element.dataset.spatialRouteProjection;
       sourceSetData(map, 'active-route', EMPTY_FEATURE_COLLECTION);
     },
     setWalkingNetwork(network) {
@@ -869,6 +913,7 @@ export async function createMapLibreTerrainSpatialAdapter(element, graph, initia
       destroyed = true;
       pendingRouteCamera = null;
       delete element.dataset.spatialCascadesProjection;
+      delete element.dataset.spatialRouteProjection;
       clearTerrainVerifyTimer();
       heritageDisabled = true;
       removeHeritageLayer();

@@ -10,7 +10,7 @@ import {
 } from '../src/elevation/profile.js';
 import { discoverMountainRoutes, routeTerrainSummary } from '../src/discovery.js';
 import { evaluateRouteProgress, routeProgressLabel, ROUTE_PROGRESS_DEFAULTS } from '../src/navigation/route-progress.js';
-import { routeEvidence } from '../src/routes.js';
+import { routeEvidence, routeProfileChart } from '../src/routes.js';
 
 test('DGM1 navigation derivative preserves qualified terrain provenance', () => {
   const source = routeElevationSource();
@@ -205,4 +205,16 @@ test('route progress reuses GPS accuracy-circle entry and exit hysteresis', () =
   );
   assert.equal(outside.state, 'outside');
   assert.equal(outside.active, false);
+});
+
+test('profile chart labels mapped distance and never relabels legacy sample indices as metres', () => {
+  const chart = routeProfileChart({ distancesM: [0, 10, 40], elevationsM: [300, 310, 320] }, 'en');
+  assert.match(chart, /320 m.*300 m/);
+  assert.match(chart, /0 m.*40 m/);
+  assert.match(chart, /Elevation scale varies by route/);
+  const legacy = routeProfileChart([300, 310, 320], 'en');
+  assert.match(legacy, /Sample order \(distance unknown\)/);
+  assert.doesNotMatch(legacy, /<span>2 m<\/span>/);
+  assert.equal(routeProfileChart({ distancesM: [0, 40], elevationsM: [300, NaN] }), '');
+  assert.match(routeProfileChart([300, 300.1], 'en'), /301\.0 m.*300\.0 m/);
 });

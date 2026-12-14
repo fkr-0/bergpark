@@ -22,7 +22,7 @@ test('Leaflet detail compares trustworthy direct-route evidence without changing
   const options = detail.locator('[data-route-option]');
   await expect(options.first()).toBeVisible();
   expect(await options.count()).toBeLessThanOrEqual(8);
-  await expect(options.first().locator('.route-option__metrics')).toContainText(/min.*m.*↑|↑.*m/);
+  await expect(options.first().locator('.route-option__metrics')).toContainText(/\d+ m · ≈ \d+ min · ↑ \d+ m · ↓ \d+ m/);
   await expect(options.first().locator('.route-option__evidence')).not.toBeEmpty();
 
   await detail.locator('[data-route-sort]').selectOption('distance');

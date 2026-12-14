@@ -148,3 +148,38 @@ test('route detail preserves mapped-path uncertainty, semantic links, and keyboa
   await expect(detail.locator('h2')).not.toContainText('Aquädukt');
   expect(runtimeErrors).toEqual([]);
 });
+
+for (const width of [320, 390, 430]) {
+  test(`route profile and critical detail controls stay unobscured at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openVisitorGuide(page, '/#place=herkules');
+    const detail = page.locator('#detail-sheet');
+    const hit = async (locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      return locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return Boolean(top && element.contains(top));
+      });
+    };
+    await detail.locator('[data-route-to]').first().click();
+    const load = detail.locator('[data-route-profile-load]');
+    expect(await hit(load)).toBe(true);
+    await load.focus();
+    await page.keyboard.press('Enter');
+    const chart = detail.locator('.route-profile__chart');
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('.route-profile__distance')).toContainText(/0 m.*\d+ m/);
+    await expect(chart.locator('.route-profile__axis-label')).toContainText('Kartierte Wegdistanz');
+    await expect(detail.locator('.route-profile__text')).toContainText('Textfassung');
+    expect(await hit(detail.locator('[data-action="close-route"]'))).toBe(true);
+    expect(await detail.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.locator('#renderer-switch').click();
+    await expect(page.locator('#map')).toHaveAttribute('data-spatial-renderer', 'terrain', { timeout: 20_000 });
+    expect(await hit(page.locator('[data-map-orientation="north"]'))).toBe(true);
+    expect(await hit(page.locator('[data-map-orientation="tilt"]'))).toBe(true);
+    expect(await hit(detail.locator('[data-action="close-route"]'))).toBe(true);
+    await expect(detail.locator('[data-route-profile]')).toBeVisible();
+  });
+}

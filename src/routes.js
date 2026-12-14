@@ -114,6 +114,24 @@ export function routeProfilePolyline(profile, width = 240, height = 56) {
   return elevationProfilePolyline(profile, width, height);
 }
 
+export function routeProfileChart(profile, language = 'de') {
+  const plot = routeProfilePolyline(profile, 240, 100);
+  if (!plot.points) return '';
+  const legacy = Array.isArray(profile);
+  const axisMax = Math.max(plot.min + 1, plot.max);
+  const formatHeight = (height) => height.toFixed(axisMax - plot.min < 5 ? 1 : 0);
+  const xLabel = legacy
+    ? (language === 'de' ? 'Probenfolge (Distanz unbekannt)' : 'Sample order (distance unknown)')
+    : (language === 'de' ? 'Kartierte Wegdistanz' : 'Mapped path distance');
+  const end = legacy ? (language === 'de' ? 'Ende' : 'End') : `${Math.round(plot.distanceM)} m`;
+  return `<div class="route-profile__chart" aria-hidden="true">
+    <div class="route-profile__axis"><span>${formatHeight(axisMax)} m</span><span>${formatHeight(plot.min)} m</span></div>
+    <svg viewBox="0 0 240 100" preserveAspectRatio="none" focusable="false"><path class="route-profile__grid" d="M0 5H240 M0 50H240 M0 95H240"></path><polyline points="${plot.points}" vector-effect="non-scaling-stroke"></polyline></svg>
+    <div class="route-profile__distance"><span>${legacy ? 'Start' : '0 m'}</span><span>${end}</span></div>
+    <div class="route-profile__axis-label">${xLabel} · ${language === 'de' ? 'Höhenskala je Route' : 'Elevation scale varies by route'}</div>
+  </div>`;
+}
+
 function accessLabel(value, language) {
   const labels = {
     de: {
@@ -153,9 +171,7 @@ function wheelchairSummary(evidence, language) {
 export function renderRouteDetail(container, { edge, from, to, i18n, onSelectNode, onClose }) {
   const language = i18n.language;
   const evidence = routeEvidence(edge);
-  const legacyProfile = evidence.elevationStatus === 'legacy'
-    ? routeProfilePolyline(evidence.elevationProfileM)
-    : { points: '', min: evidence.minElevationM, max: evidence.maxElevationM };
+  const legacyChart = evidence.elevationStatus === 'legacy' ? routeProfileChart(evidence.elevationProfileM, language) : '';
   const fromName = localized(from?.name, language, from?.id ?? edge.from);
   const toName = localized(to?.name, language, to?.id ?? edge.to);
   const profileLabel = language === 'de' ? 'Höhenprofil' : 'Elevation profile';
@@ -229,7 +245,7 @@ export function renderRouteDetail(container, { edge, from, to, i18n, onSelectNod
       </dl>
       ${evidence.elevationStatus !== 'unknown' ? `<figure class="route-profile" data-route-profile="${escapeHtml(evidence.routeId ?? '')}">
         <figcaption>${escapeHtml(profileLabel)} · ${terrainRange} · ${escapeHtml(sourceLabel)}</figcaption>
-        <div data-route-profile-graphic${evidence.elevationStatus === 'dgm1' ? ' hidden' : ''}>${legacyProfile.points ? `<svg viewBox="0 0 240 56" aria-hidden="true" focusable="false"><polyline points="${legacyProfile.points}" vector-effect="non-scaling-stroke"></polyline></svg>` : ''}</div>
+        <div data-route-profile-graphic${evidence.elevationStatus === 'dgm1' ? ' hidden' : ''}>${legacyChart}</div>
         ${evidence.elevationStatus === 'dgm1' ? `<button type="button" class="action-button action-button--quiet route-profile__toggle" data-route-profile-load aria-expanded="false">${language === 'de' ? 'Höhenprofil laden' : 'Load elevation profile'}</button>` : ''}
         <p class="route-profile__text">${language === 'de'
     ? `Textfassung: ${profileDistanceText}${endpointElevationText}Bereich ${terrainRange}; Anstieg ${evidence.ascentM == null ? 'unbekannt' : `${evidence.ascentM.toFixed(0)} m`}; Abstieg ${evidence.descentM == null ? 'unbekannt' : `${evidence.descentM.toFixed(0)} m`}; ${netGradeText}. ${steepText}`
@@ -274,9 +290,9 @@ export function renderRouteDetail(container, { edge, from, to, i18n, onSelectNod
         const distanceProfile = await loadRouteElevationProfile(renderedRouteId);
         const figure = container.querySelector('[data-route-profile]');
         if (!figure || figure.dataset.routeProfile !== renderedRouteId || !distanceProfile) throw new Error('profile unavailable');
-        const plot = routeProfilePolyline(distanceProfile);
-        if (!plot.points) throw new Error('profile unavailable');
-        graphic.innerHTML = `<svg viewBox="0 0 240 56" aria-hidden="true" focusable="false"><polyline points="${plot.points}" vector-effect="non-scaling-stroke"></polyline></svg>`;
+        const chart = routeProfileChart(distanceProfile, language);
+        if (!chart) throw new Error('profile unavailable');
+        graphic.innerHTML = chart;
         profileLoaded = true;
         graphic.hidden = false;
         profileButton.disabled = false;

@@ -112,7 +112,7 @@ test('almanac exposes the deferred walking network as a bounded canonical discov
   const canonicalId = await first.getAttribute('data-destination-id');
   expect(canonicalId).toMatch(/^path(?:node|seg)-/);
   await first.click();
-  await expect(page.getByRole('button', { name: 'Karte' })).toHaveClass(/is-active/);
+  await expect(page.getByRole('button', { name: 'Karte', exact: true })).toHaveClass(/is-active/);
   await expect(page.locator('#map-status')).toContainText(canonicalId);
   expect(errors).toEqual([]);
 });

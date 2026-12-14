@@ -19,6 +19,8 @@ export function renderGlossary(container, {
   walkingNetwork = null,
   nearbyPlaceId = null,
   nearbyPosition = null,
+  activeRouteTitle = null,
+  onReturnToRoute,
   i18n,
   onSelectNode,
   onSelectTree,
@@ -56,6 +58,7 @@ export function renderGlossary(container, {
       <header class="panel-view__header">
         <div><p class="detail-kicker">${i18n.t('destinationFinder')}</p><h2 id="glossary-title">${i18n.t('almanac')}</h2></div>
       </header>
+      ${activeRouteTitle ? `<button class="action-button current-route-return" type="button" data-return-current-route>${language === 'de' ? 'Zur aktuellen Route' : 'Return to current route'} · ${escapeHtml(activeRouteTitle)}</button>` : ''}
       <details class="network-discovery nearby-discovery" data-nearby-discovery>
         <summary>${language === 'de' ? 'Was ist in der Nähe?' : 'What is nearby?'}</summary>
         <label>${language === 'de' ? 'Ausgangspunkt' : 'Starting point'}
@@ -68,7 +71,6 @@ export function renderGlossary(container, {
         <p>${language === 'de' ? 'Luftlinie zu kartierten Orten, Bäumen und Angeboten, kein Fußweg und keine Aussage zur Zugänglichkeit.' : 'Straight-line distance to mapped places, trees and amenities, not a walking route or an accessibility claim.'}</p>
         <div class="nearby-discovery__results" data-nearby-results aria-live="polite"></div>
       </details>
-      <p class="almanac-intro">${escapeHtml(i18n.t('almanacIntro'))}</p>
       <div class="almanac-controls">
         <label class="search-field"><span class="sr-only">${i18n.t('search')}</span><input data-destination-search type="search" placeholder="${i18n.t('searchPlaceholder')}" autocomplete="off" value="${escapeHtml(previousQuery)}"></label>
         <label><span class="sr-only">${escapeHtml(i18n.t('almanacFilter'))}</span><select data-destination-filter aria-label="${escapeHtml(i18n.t('almanacFilter'))}">
@@ -82,6 +84,7 @@ export function renderGlossary(container, {
       </div>
       <p class="destination-search-summary" role="status"></p>
       <div class="index-list" aria-live="polite"></div>
+      <p class="almanac-intro">${escapeHtml(i18n.t('almanacIntro'))}</p>
       ${walkingNetwork ? `
         <details class="network-discovery" data-network-discovery>
           <summary><span>${escapeHtml(i18n.t('pathNetwork'))}</span><small>${escapeHtml(i18n.t('pathNetworkCount', walkingNetwork.segments?.length ?? 0))}</small></summary>
@@ -101,6 +104,7 @@ export function renderGlossary(container, {
       ` : `<p class="network-loading" role="status">${escapeHtml(i18n.t('pathNetworkLoading'))}</p>`}
     </section>
   `;
+  container.querySelector('[data-return-current-route]')?.addEventListener('click', () => onReturnToRoute?.());
   const input = container.querySelector('input');
   const filter = container.querySelector('[data-destination-filter]');
   const summary = container.querySelector('.destination-search-summary');

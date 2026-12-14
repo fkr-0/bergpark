@@ -87,3 +87,25 @@ test('multi-hop route remains renderer-neutral in optional terrain mode', async 
   await expect(page.locator('#map')).toHaveAttribute('data-spatial-renderer', 'terrain');
   await expect(page).toHaveURL(/\?renderer=terrain#route=herkules&to=schloss&profile=shortest$/);
 });
+
+test('first-use discovery provides a keyboard return to the same active route', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await openGuide(page, '/#place=herkules');
+  const planner = page.locator('[data-walking-route-planner="ready"]');
+  await expect(planner).toBeVisible({ timeout: 10_000 });
+  await planner.locator('[data-walking-route-to]').selectOption('schloss');
+  await planner.locator('[data-walking-route-form]').evaluate((form) => form.requestSubmit());
+  const route = page.locator('[data-walking-route-result]');
+  await expect(route).toBeVisible();
+  const id = await route.getAttribute('data-walking-route-result');
+  const hash = new URL(page.url()).hash;
+  await page.getByRole('button', { name: 'Ziele & Nähe (Index)', exact: true }).click();
+  await expect(page.locator('#detail-sheet')).toBeHidden();
+  const resume = page.locator('[data-return-current-route]');
+  await expect(resume).toContainText('Zur aktuellen Route');
+  await resume.focus();
+  await page.keyboard.press('Enter');
+  await expect(route).toHaveAttribute('data-walking-route-result', id);
+  await expect(route).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(hash);
+});

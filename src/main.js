@@ -179,6 +179,8 @@ function renderIndexView() {
     walkingNetwork: walkingNetworkDescriptor,
     nearbyPlaceId: currentNodeId,
     nearbyPosition: gps?.active ? latestUserPosition : null,
+    activeRouteTitle: currentRoute ? localized(graph.nodesById.get(currentRoute.toId)?.name, i18n.language, currentRoute.toId) : null,
+    onReturnToRoute: returnToCurrentRoute,
     i18n,
     onSelectNode: selectEntity,
     onSelectTree: selectTree,
@@ -307,6 +309,7 @@ function renderChrome() {
   elements.language.textContent = i18n.language === 'de' ? 'EN' : 'DE';
   elements.language.setAttribute('aria-label', i18n.language === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln');
   elements.locate.setAttribute('aria-label', i18n.t('locateLabel'));
+  document.querySelector('[data-view="index"]').setAttribute('aria-label', `${i18n.t('index')} (Index)`);
   if (!elements.status.dataset.transient) elements.status.textContent = i18n.t('mapHint');
 }
 
@@ -700,6 +703,24 @@ function refreshRouteProgress(position = latestUserPosition) {
   if (cue.textContent !== label) cue.textContent = label;
 }
 
+function returnToCurrentRoute() {
+  if (!currentRoute) return;
+  setView('map');
+  if (currentRoute.kind === 'network') {
+    renderCurrentWalkingRoute();
+  } else {
+    renderRouteDetail(elements.detail, {
+      edge: currentRoute.edge,
+      from: graph.nodesById.get(currentRoute.fromId),
+      to: graph.nodesById.get(currentRoute.toId),
+      i18n,
+      onSelectNode: selectEntity,
+      onClose: closeRouteDetail,
+    });
+    refreshRouteProgress();
+  }
+}
+
 function showRoute(fromId, toId) {
   const edge = edgeBetween(graph, fromId, toId);
   const routeDescriptor = edge?.id ? spatialWorld?.routesById.get(edge.id) : null;
@@ -911,6 +932,10 @@ async function boot() {
 for (const button of elements.nav) {
   button.addEventListener('click', () => {
     if (!graph) return;
+    if (button.dataset.view === 'map' && currentRoute && elements.detail.hidden) {
+      returnToCurrentRoute();
+      return;
+    }
     setView(button.dataset.view);
     if (button.dataset.view !== 'map') ensureSupplementalData();
   });

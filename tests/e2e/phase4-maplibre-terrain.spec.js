@@ -71,7 +71,7 @@ test('supplemental tree and visitor layers stay controller-owned on the terrain 
   await expect(page.locator('#map')).toHaveAttribute('data-supplemental-data', 'ready', { timeout: 15_000 });
   await expect.poll(async () => page.locator('#map').evaluate((element) => element.dataset.spatialRenderer)).toBe('terrain');
 
-  await page.getByRole('button', { name: 'Karte' }).click();
+  await page.getByRole('button', { name: 'Karte', exact: true }).click();
   await page.locator('#visitor-layer-control summary').click();
   const benchToggle = page.locator('#visitor-layer-control input[value="bench"]');
   await benchToggle.check();
